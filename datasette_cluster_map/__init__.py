@@ -50,17 +50,16 @@ def extra_body_script(database, table, columns, view_name, datasette):
                 json.dumps(config["container"])
             )
         )
-    # latitude_column and longitude_column
-    js.append(
-        "window.DATASETTE_CLUSTER_MAP_LATITUDE_COLUMN = {};".format(
-            json.dumps(location_columns[0])
-        )
+    column_types = (
+        ("GEOJSON",) if len(location_columns) == 1 else ("LATITUDE", "LONGITUDE")
     )
-    js.append(
-        "window.DATASETTE_CLUSTER_MAP_LONGITUDE_COLUMN = {};".format(
-            json.dumps(location_columns[1])
+    for column_type, column in zip(column_types, location_columns):
+        # The JSON string is embedded in an inline script.
+        js.append(
+            "window.DATASETTE_CLUSTER_MAP_{}_COLUMN = {};".format(
+                column_type, json.dumps(column).replace("<", "\\u003c")
+            )
         )
-    )
     js.append("window.datasette = window.datasette || {};")
     js.append(
         "datasette.cluster_map = {\n"
@@ -92,6 +91,10 @@ def find_columns(database, table, columns, view_name, datasette):
         datasette.plugin_config("datasette-cluster-map", database=database, table=table)
         or {}
     )
+    geojson_column = config.get("geojson_column")
+    if isinstance(geojson_column, str) and geojson_column.lower() in columns:
+        return [geojson_column]
+
     latitude_column = config.get("latitude_column")
     longitude_column = config.get("longitude_column")
 

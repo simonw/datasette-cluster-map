@@ -29,32 +29,26 @@ button.cluster-map-button {
 document.addEventListener("DOMContentLoaded", () => {
   // Only execute on table, query and row pages
   if (document.querySelector("body.table,body.row,body.query")) {
-    // Does it have Latitude and Longitude columns?
-    let columns = Array.prototype.map.call(
-      document.querySelectorAll("table.rows-and-columns th"),
-      (th) => (th.getAttribute("data-column") || th.textContent).trim()
+    // Resolve the configured column names to the names in the result.
+    const columnsByName = new Map(
+      Array.from(document.querySelectorAll("table.rows-and-columns th"), (th) => {
+        const name = (th.getAttribute("data-column") || th.textContent).trim();
+        return [name.toLowerCase(), name];
+      })
     );
-    let latitudeColumn = null;
-    let longitudeColumn = null;
-    columns.forEach((col) => {
-      if (
-        col.toLowerCase() ==
-        (
-          window.DATASETTE_CLUSTER_MAP_LATITUDE_COLUMN
-        ).toLowerCase()
-      ) {
-        latitudeColumn = col;
-      }
-      if (
-        col.toLowerCase() ==
-        (
-          window.DATASETTE_CLUSTER_MAP_LONGITUDE_COLUMN
-        ).toLowerCase()
-      ) {
-        longitudeColumn = col;
-      }
-    });
-    if (latitudeColumn && longitudeColumn) {
+    const findColumn = (name) =>
+      name && columnsByName.get(name.toLowerCase());
+    const geojsonColumn = findColumn(window.DATASETTE_CLUSTER_MAP_GEOJSON_COLUMN);
+    const latitudeColumn = findColumn(
+      window.DATASETTE_CLUSTER_MAP_LATITUDE_COLUMN
+    );
+    const longitudeColumn = findColumn(
+      window.DATASETTE_CLUSTER_MAP_LONGITUDE_COLUMN
+    );
+    if (geojsonColumn || (latitudeColumn && longitudeColumn)) {
+      const coordinatesForRow = geojsonColumn
+        ? (row) => geoJSONCoordinates(row[geojsonColumn])
+        : (row) => [row[latitudeColumn], row[longitudeColumn]];
       // Load dependencies and then add the map
       const loadDependencies = (callback) => {
         let loaded = [];
@@ -82,7 +76,7 @@ document.addEventListener("DOMContentLoaded", () => {
             import(datasette.cluster_map.MARKERCLUSTER_URL).then(hasLoaded);
         });
       };
-      loadDependencies(() => addClusterMap(latitudeColumn, longitudeColumn));
+      loadDependencies(() => addClusterMap(coordinatesForRow));
     }
   }
 });
@@ -178,7 +172,25 @@ const clusterMapMarkerContent = (row) => {
   );
 };
 
-const addClusterMap = (latitudeColumn, longitudeColumn) => {
+const geoJSONCoordinates = (point) => {
+  if (typeof point === "string") {
+    try {
+      point = JSON.parse(point);
+    } catch {
+      return null;
+    }
+  }
+  if (!point || point.type !== "Point" || !Array.isArray(point.coordinates)) {
+    return null;
+  }
+  const [longitude, latitude] = point.coordinates;
+  if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
+    return null;
+  }
+  return [latitude, longitude];
+};
+
+const addClusterMap = (coordinatesForRow) => {
   let keepGoing = false;
 
   let style = document.createElement("style");
@@ -255,11 +267,10 @@ const addClusterMap = (latitudeColumn, longitudeColumn) => {
       .then((data) => {
         let markerList = [];
         data.rows.forEach((row) => {
-          if (isValidLatitude(row[latitudeColumn]) && isValidLongitude(row[longitudeColumn])) {
+          const [latitude, longitude] = coordinatesForRow(row) || [];
+          if (isValidLatitude(latitude) && isValidLongitude(longitude)) {
             let markerContent = clusterMapMarkerContent(row);
-            let marker = L.marker(
-              L.latLng(row[latitudeColumn], row[longitudeColumn])
-            );
+            let marker = L.marker(L.latLng(latitude, longitude));
             marker.bindPopup(markerContent);
             markerList.push(marker);
           }

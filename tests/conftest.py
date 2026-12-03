@@ -60,6 +60,22 @@ def ds_db_path(tmp_path_factory):
             [(None, None)] * 20
             + [(37.0 + i * 0.01, -122.0 - i * 0.01) for i in range(5)],
         )
+    with db:
+        db.execute(
+            'create table geojson_points (id integer primary key, "Map Point" text)'
+        )
+        db.executemany(
+            'insert into geojson_points ("Map Point") values (?)',
+            [
+                ('{"type": "Point", "coordinates": [-122.0024, 37.0167, 10]}',),
+                (None,),
+                ("not JSON",),
+                ('{"type": "MultiPoint", "coordinates": [[-122, 37]]}',),
+                ('{"type": "Point", "coordinates": [-122]}',),
+                ('{"type": "Point", "coordinates": [-122, 91]}',),
+                ('{"type": "Point", "coordinates": [-121.9511, 37.3184]}',),
+            ],
+        )
     db.close()
     return db_path
 
@@ -90,8 +106,15 @@ def _serve(db_path, port, *extra_args):
 
 
 @pytest.fixture(scope="session")
-def ds_server(ds_db_path):
-    yield from _serve(ds_db_path, 8126)
+def ds_server(ds_db_path, tmp_path_factory):
+    metadata_path = tmp_path_factory.mktemp("metadata") / "metadata.json"
+    metadata_path.write_text(
+        json.dumps(
+            {"plugins": {"datasette-cluster-map": {"geojson_column": "map point"}}}
+        ),
+        encoding="utf-8",
+    )
+    yield from _serve(ds_db_path, 8126, "--metadata", str(metadata_path))
 
 
 @pytest.fixture(scope="session")

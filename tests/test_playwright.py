@@ -28,6 +28,22 @@ def test_markers_are_displayed_for_sql_query(ds_server, page):
     sync_api.expect(page.locator(".leaflet-marker-icon")).to_have_count(2)
 
 
+@pytest.mark.parametrize(
+    "path",
+    ("/data/geojson_points", "/data?sql=select+*+from+geojson_points"),
+)
+def test_geojson_points_are_displayed(ds_server, page, path):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(error))
+    page.route(
+        "https://tile.openstreetmap.org/**",
+        lambda route: route.fulfill(status=200, content_type="image/png", body=PNG_1X1),
+    )
+    page.goto(ds_server + path)
+    sync_api.expect(page.locator(".leaflet-marker-icon")).to_have_count(2)
+    assert errors == []
+
+
 def test_load_all_paginates_through_table(ds_server, page):
     responses = []
     page.on(

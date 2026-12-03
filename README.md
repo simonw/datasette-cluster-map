@@ -87,6 +87,25 @@ from [USGS_WC_eartag_deployments_2009-2011]
 
 The map defaults to being displayed above the main results table on the page. You can use the `"container"` plugin setting to provide a CSS selector indicating an element that the map should be appended to instead.
 
+### Plotting GeoJSON Points
+
+Use `geojson_column` to plot a column containing [GeoJSON Point](https://www.rfc-editor.org/rfc/rfc7946#section-3.1.2)
+geometries, such as `{"type": "Point", "coordinates": [-122.0024, 37.0167]}`.
+
+```json
+{
+    "plugins": {
+        "datasette-cluster-map": {
+            "geojson_column": "point"
+        }
+    }
+}
+```
+
+When the named column is present, it takes precedence over separate latitude
+and longitude columns. The map uses the first two coordinates, longitude and
+latitude, and skips rows with empty or invalid values or other geometry types.
+
 ## Custom tile layers
 
 You can customize the tile layer used  by the maps using the `tile_layer` and `tile_layer_options` configuration settings. For example, to use the [OpenTopoMap](https://opentopomap.org/) you can use these settings:
