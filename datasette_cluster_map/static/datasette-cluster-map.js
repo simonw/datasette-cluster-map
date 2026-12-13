@@ -26,9 +26,45 @@ button.cluster-map-button {
 }
 `;
 
+const clusterMapIsHttpUrl = (value) =>
+  value.startsWith("http://") || value.startsWith("https://");
+
+// Datasette linkifies a cell only when the whole value is one URL.
+// Several URLs separated by newlines stay plain text, so turn each URL line into a link.
+const linkifyNewlineUrls = (root) => {
+  root.querySelectorAll("table.rows-and-columns td").forEach((cell) => {
+    if (cell.childElementCount > 0 || !cell.textContent.includes("\n")) {
+      return;
+    }
+    const parts = cell.textContent.split(/\r?\n/);
+    if (!parts.some((part) => clusterMapIsHttpUrl(part.trim()))) {
+      return;
+    }
+    cell.replaceChildren();
+    parts.forEach((part, index) => {
+      if (index > 0) {
+        cell.appendChild(document.createElement("br"));
+      }
+      const trimmed = part.trim();
+      if (!trimmed) {
+        return;
+      }
+      if (clusterMapIsHttpUrl(trimmed)) {
+        const link = document.createElement("a");
+        link.setAttribute("href", trimmed);
+        link.appendChild(document.createTextNode(trimmed));
+        cell.appendChild(link);
+      } else {
+        cell.appendChild(document.createTextNode(part));
+      }
+    });
+  });
+};
+
 document.addEventListener("DOMContentLoaded", () => {
   // Only execute on table, query and row pages
   if (document.querySelector("body.table,body.row,body.query")) {
+    linkifyNewlineUrls(document);
     // Does it have Latitude and Longitude columns?
     let columns = Array.prototype.map.call(
       document.querySelectorAll("table.rows-and-columns th"),
@@ -144,7 +180,7 @@ const clusterMapMarkerContent = (row) => {
   }
 
   function addAsLink(element, parent) {
-    if (element.startsWith('http://') || element.startsWith('https://')) {
+    if (clusterMapIsHttpUrl(element)) {
       const text = document.createTextNode('link\n');
       var link = document.createElement('a');
       link.setAttribute('href', element);
