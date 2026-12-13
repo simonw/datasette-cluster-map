@@ -150,6 +150,7 @@ async def test_plugin_is_installed():
     )
     assert response.status_code == 200
     assert "const clusterMapEscapeHTML" in response.text
+    assert "const linkifyNewlineUrls" in response.text
 
 
 @pytest.mark.asyncio

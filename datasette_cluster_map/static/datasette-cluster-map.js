@@ -26,9 +26,45 @@ button.cluster-map-button {
 }
 `;
 
+const clusterMapIsHttpUrl = (value) =>
+  value.startsWith("http://") || value.startsWith("https://");
+
+// Datasette linkifies a cell only when the whole value is one URL.
+// Several URLs separated by newlines stay plain text, so turn each URL line into a link.
+const linkifyNewlineUrls = (root) => {
+  root.querySelectorAll("table.rows-and-columns td").forEach((cell) => {
+    if (cell.childElementCount > 0 || !cell.textContent.includes("\n")) {
+      return;
+    }
+    const parts = cell.textContent.split(/\r?\n/);
+    if (!parts.some((part) => clusterMapIsHttpUrl(part.trim()))) {
+      return;
+    }
+    cell.replaceChildren();
+    parts.forEach((part, index) => {
+      if (index > 0) {
+        cell.appendChild(document.createElement("br"));
+      }
+      const trimmed = part.trim();
+      if (!trimmed) {
+        return;
+      }
+      if (clusterMapIsHttpUrl(trimmed)) {
+        const link = document.createElement("a");
+        link.setAttribute("href", trimmed);
+        link.appendChild(document.createTextNode(trimmed));
+        cell.appendChild(link);
+      } else {
+        cell.appendChild(document.createTextNode(part));
+      }
+    });
+  });
+};
+
 document.addEventListener("DOMContentLoaded", () => {
   // Only execute on table, query and row pages
   if (document.querySelector("body.table,body.row,body.query")) {
+    linkifyNewlineUrls(document);
     // Does it have Latitude and Longitude columns?
     let columns = Array.prototype.map.call(
       document.querySelectorAll("table.rows-and-columns th"),
@@ -142,6 +178,19 @@ const clusterMapMarkerContent = (row) => {
       return html.join("");
     }
   }
+
+  function addAsLink(element, parent) {
+    if (clusterMapIsHttpUrl(element)) {
+      const text = document.createTextNode('link\n');
+      var link = document.createElement('a');
+      link.setAttribute('href', element);
+      link.appendChild(text);
+      parent.appendChild(link);
+    } else {
+      parent.appendChild(document.createTextNode(element));
+    }
+  };
+
   // Otherwise, use a <dl>
   const dl = document.createElement("dl");
   Object.keys(row).forEach((key) => {
@@ -164,7 +213,12 @@ const clusterMapMarkerContent = (row) => {
         label = JSON.stringify(value);
       }
     }
-    dd.appendChild(document.createTextNode(label));
+    const parts = label.toString().split('\n');
+    if (parts.length > 1) {
+      parts.forEach((part) => addAsLink(part, dd));
+    } else {
+      addAsLink(label.toString(), dd);
+    }
     if (extra) {
       dd.appendChild(extra);
     }
@@ -172,7 +226,7 @@ const clusterMapMarkerContent = (row) => {
     dl.appendChild(dd);
   });
   return (
-    '<dl class="cluster-map-dl" style="height: 200px; overflow: auto">' +
+    '<dl class="cluster-map-dl" style="height: 100%; overflow: auto">' +
     dl.innerHTML +
     "</dl>"
   );
