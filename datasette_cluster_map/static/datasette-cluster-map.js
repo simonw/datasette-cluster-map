@@ -185,19 +185,18 @@ const addClusterMap = (latitudeColumn, longitudeColumn) => {
   style.innerText = clusterMapCSS;
   document.head.appendChild(style);
 
-  function isValidLatitude(latitude) {
-    latitude = parseFloat(latitude);
-    if (isNaN(latitude)) {
-      return false;
+  function isValidCoordinate(value, limit) {
+    if (typeof value === "string" && value.trim() !== "") {
+      value = Number(value);
     }
-    return latitude >= -90 && latitude <= 90;
+    return Number.isFinite(value) && Math.abs(value) <= limit;
+  }
+
+  function isValidLatitude(latitude) {
+    return isValidCoordinate(latitude, 90);
   }
   function isValidLongitude(longitude) {
-    longitude = parseFloat(longitude);
-    if (isNaN(longitude)) {
-      return false;
-    }
-    return longitude >= -180 && longitude <= 180;
+    return isValidCoordinate(longitude, 180);
   }
 
   let el = document.createElement("div");
