@@ -1,4 +1,5 @@
 import base64
+from urllib.parse import urlencode
 import nest_asyncio
 from playwright import sync_api
 import pytest
@@ -116,3 +117,15 @@ def test_tile_referrer_policy_can_be_disabled(ds_server_no_referrer_policy, page
         page, ds_server_no_referrer_policy + "/data/latitude_longitude"
     )
     assert set(referers) == {None}
+
+
+def test_skip_malformed_coordinates(ds_server, page):
+    sql = """
+        select '37.1N' as latitude, -122 as longitude
+        union all select 40, '-70 west'
+        union all select '', 20
+        union all select ' 0 ', '0'
+        union all select 44, -72
+    """
+    page.goto(ds_server + "/data?" + urlencode({"sql": sql}))
+    sync_api.expect(page.locator(".leaflet-marker-icon")).to_have_count(2)
